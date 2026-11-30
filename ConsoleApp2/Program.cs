@@ -81,6 +81,28 @@ static void EvaluatePet(CatDog pet)
 IntOrString valor = 9;
 Console.WriteLine(valor.GetInt() + 1);
 
+#if NET11_0_OR_GREATER
+UnionOf<int, string> valor2 = 9;
+Console.WriteLine(valor2.ValueT0 + 1);
+#endif
+Console.WriteLine(JsonSerializer.Serialize(valor));
+#if NET11_0_OR_GREATER
+Console.WriteLine(JsonSerializer.Serialize(valor2));
+#endif
+valor = "hola";
+Console.WriteLine(JsonSerializer.Serialize(valor));
+#if NET11_0_OR_GREATER
+valor2 = "hola";
+Console.WriteLine(JsonSerializer.Serialize(valor2));
+
+Console.WriteLine(
+    valor2 switch
+    {
+        int number => number,
+        string text => text,
+    });
+#endif
+
 Result result = Result.Create(true);
 Result result2 = new Exception("Error");
 Console.WriteLine($"{result2}");

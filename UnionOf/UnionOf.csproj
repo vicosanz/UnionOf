@@ -1,7 +1,7 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
 	<PropertyGroup>
-		<TargetFrameworks>net6.0;net7.0;net8.0</TargetFrameworks>
+		<TargetFrameworks>net6.0;net7.0;net8.0;net11.0</TargetFrameworks>
 		<LangVersion>Latest</LangVersion>
 		<Description>Implementation of Discriminated unions.</Description>
 		<PackageLicenseExpression>MIT</PackageLicenseExpression>
@@ -9,7 +9,7 @@
 		<RepositoryUrl>https://github.com/vicosanz/UnionOf</RepositoryUrl>
 		<Authors>Victor Sanchez</Authors>
 		<Company>Infoware Soluciones</Company>
-		<Version>1.0.11</Version>
+		<Version>1.0.12</Version>
 		<PackageReleaseNotes>Implementation of Discriminated unions.</PackageReleaseNotes>
 	</PropertyGroup>
 

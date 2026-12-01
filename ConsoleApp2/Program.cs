@@ -19,6 +19,11 @@ Console.WriteLine(json);
 ErrOr<Cat> errOr2 = JsonSerializer.Deserialize<ErrOr<Cat>>(json);
 Console.WriteLine(JsonSerializer.Serialize(errOr2));
 
+if (!errOr2.Try(out var x))
+{
+    Console.WriteLine("Error trying");
+}
+
 errOr = new Exception("error123");
 json = JsonSerializer.Serialize(errOr);
 Console.WriteLine(json);
@@ -119,8 +124,8 @@ Console.WriteLine(apiResponse.Value is List<string>);
 
 var persona = new Persona("John", "Smith");
 
-var fullname = persona.LastName
-    .Map(_ => $"{persona.FirstName} {persona.LastName}")
+var fullname = Optional.Of(persona)
+    .Map(p => $"{p.FirstName} {p.LastName}")
     .Reduce(() => persona.FirstName);
 
 Console.WriteLine(fullname);
@@ -181,7 +186,7 @@ var response2 = await ErrOr.Of(request)
     .BindAsync<Response, Response>(x => x)
     .MapAsync(x =>
     {
-        seconds = 1*1000;
+        seconds = 1 * 1000;
         return x;
     })
     .MatchAsync(
@@ -191,10 +196,33 @@ var response2 = await ErrOr.Of(request)
             return response.Result;
         },
         (exception) => exception.Message
-        
+
+    );
+    
+Console.WriteLine(response2);
+
+//request = request with { Name = "" };
+
+var response2a = await ErrOr.Of(request)
+    .MapAsync(ValidateNonEmptyAsync, ErrOr.ToAsync<Request>(ToUpper), ValidateNonEmptyAsync)
+    .BindAsync(ToResponse, ToResponse2)
+    //.BindAsync<Response, Response>(x => x)
+    .MapAsync(x =>
+    {
+        seconds = 1 * 1000;
+        return x;
+    })
+    .MatchAsync(
+        async (response) =>
+        {
+            await Task.Delay(seconds);
+            return response.Result;
+        },
+        (exception) => exception.Message
+
     );
 
-Console.WriteLine(response2);
+Console.WriteLine(response2a);
 
 
 Operation operation1 = new Operation.Initialized(DateTime.Now);
@@ -231,5 +259,9 @@ ErrOr<Request> ToUpper(Request request) =>
 
 ErrOr<Response> ToResponse(Request request) =>
     new Response(request.Name);
+
+ErrOr<Response> ToResponse2(Response request) =>
+    request;
+
 
 record Persona(string FirstName, Optional<string> LastName);

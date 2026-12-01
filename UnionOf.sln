@@ -1,7 +1,7 @@
 ﻿
 Microsoft Visual Studio Solution File, Format Version 12.00
-# Visual Studio Version 17
-VisualStudioVersion = 17.8.34316.72
+# Visual Studio Version 18
+VisualStudioVersion = 18.12.12405.243 stable
 MinimumVisualStudioVersion = 10.0.40219.1
 Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "ConsoleApp2", "ConsoleApp2\ConsoleApp2.csproj", "{4687AE6C-2B84-4BBD-BE21-29F95DE927F4}"
 EndProject
@@ -18,6 +18,8 @@ Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Solution Items", "Solution 
 	EndProjectSection
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "TestProject1", "TestProject1\TestProject1.csproj", "{AC27983C-63CC-4B4C-889B-83CC095A7D2B}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "UnionOf.Benchmarks", "UnionOf.Benchmarks\UnionOf.Benchmarks.csproj", "{6D4D2330-1FF5-4B06-8AA9-957AA8B8D2E9}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
@@ -45,6 +47,10 @@ Global
 		{AC27983C-63CC-4B4C-889B-83CC095A7D2B}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{AC27983C-63CC-4B4C-889B-83CC095A7D2B}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{AC27983C-63CC-4B4C-889B-83CC095A7D2B}.Release|Any CPU.Build.0 = Release|Any CPU
+		{6D4D2330-1FF5-4B06-8AA9-957AA8B8D2E9}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{6D4D2330-1FF5-4B06-8AA9-957AA8B8D2E9}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{6D4D2330-1FF5-4B06-8AA9-957AA8B8D2E9}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{6D4D2330-1FF5-4B06-8AA9-957AA8B8D2E9}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

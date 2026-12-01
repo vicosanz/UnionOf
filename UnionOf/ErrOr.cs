@@ -1,5 +1,4 @@
 ﻿using System;
-using System.Runtime.CompilerServices;
 using System.Threading.Tasks;
 #nullable disable
 
@@ -10,7 +9,6 @@ public interface IErrOr : IUnionOf
     Exception ValueException { get; }
 }
 
-//Predefined ErrOr type
 /// <summary>
 /// UnionOf a type with an exception
 /// </summary>
@@ -111,8 +109,8 @@ public readonly partial struct ErrOr<T0, T1, T2> : IUnionOf<T0, T1, T2, Exceptio
     public static ErrOr<T0, T1, T2> Create(T2 value) => value is not null ? new(value) : throw new InvalidCastException("Null not allowed");
     public static explicit operator T2(ErrOr<T0, T1, T2> s) => s.Value is T2 v ? v : throw new InvalidCastException();
 
-    public Exception ValueException { get => Value is Exception v ? v : default; init { if (value != null) this = new(value); } }
-    public Exception ValueT3 { get => ValueException; init => ValueException = value; }
+    public readonly Exception ValueException { get => Value is Exception v ? v : default; init { if (value != null) this = new(value); } }
+    public readonly Exception ValueT3 { get => ValueException; init => ValueException = value; }
     public static ErrOr<T0, T1, T2> Create(Exception value) => value is not null ? new(value) : throw new InvalidCastException("Null not allowed");
     public static explicit operator Exception(ErrOr<T0, T1, T2> s) => s.Value is Exception v ? v : throw new InvalidCastException();
 #endif
@@ -163,8 +161,8 @@ public readonly partial struct ErrOr<T0, T1, T2, T3> : IUnionOf<T0, T1, T2, T3, 
     public static ErrOr<T0, T1, T2, T3> Create(T3 value) => value is not null ? new(value) : throw new InvalidCastException("Null not allowed");
     public static explicit operator T3(ErrOr<T0, T1, T2, T3> s) => s.Value is T3 v ? v : throw new InvalidCastException();
 
-    public Exception ValueException { get => Value is Exception v ? v : default; init { if (value != null) this = new(value); } }
-    public Exception ValueT4 { get => ValueException; init => ValueException = value; }
+    public readonly Exception ValueException { get => Value is Exception v ? v : default; init { if (value != null) this = new(value); } }
+    public readonly Exception ValueT4 { get => ValueException; init => ValueException = value; }
     public static ErrOr<T0, T1, T2, T3> Create(Exception value) => value is not null ? new(value) : throw new InvalidCastException("Null not allowed");
     public static explicit operator Exception(ErrOr<T0, T1, T2, T3> s) => s.Value is Exception v ? v : throw new InvalidCastException();
 #endif
@@ -244,6 +242,27 @@ public readonly partial struct ErrOr<T0, T1, T2, T3, T4> : IUnionOf<T0, T1, T2, 
 
 public static class ErrOr
 {
+    // --- Delegados ---
+
+    public delegate ErrOr<T1> MapDelegate<T1>(T1 request);
+    public delegate Task<ErrOr<T1>> MapDelegateAsync<T1>(T1 request);
+
+    public delegate void TapDelegate<T>(T request);
+    public delegate Task TapDelegateAsync<T>(T request);
+
+    public delegate ErrOr<TResponse> BindDelegate<TRequest, TResponse>(TRequest request);
+    public delegate Task<ErrOr<TResponse>> BindDelegateAsync<TRequest, TResponse>(TRequest request);
+
+    public delegate ErrOr<TResponse> TryBindDelegate<TResponse>();
+    public delegate Task<ErrOr<TResponse>> TryBindDelegateAsync<TResponse>();
+
+    public delegate TResult MatchValid<T0, TResult>(T0 value);
+    public delegate TResult MatchInvalid<TResult>(Exception value);
+    public delegate Task<TResult> MatchValidTask<T0, TResult>(T0 value);
+    public delegate Task<TResult> MatchInvalidTask<TResult>(Exception value);
+
+    // --- Inspección y creación ---
+
     /// <summary>
     /// True if this UnionOf has an exception type as value
     /// </summary>
@@ -275,60 +294,77 @@ public static class ErrOr
     /// </summary>
     public static ErrOr<T> Fail<T>(Exception error) => new(error);
 
-    public delegate ErrOr<T1> MapDelegate<T1>(T1 request);
+    public static MapDelegateAsync<T> ToAsync<T>(MapDelegate<T> syncStep) =>
+        request => Task.FromResult(syncStep(request));
 
+    public static Task<ErrOr<T0>> TaskFromResult<T0>(this ErrOr<T0> errOr) => Task.FromResult(errOr);
+    public static ValueTask<ErrOr<T0>> ValueTaskFromResult<T0>(this ErrOr<T0> errOr) => ValueTask.FromResult(errOr);
 
+    // --- Helpers internos con captura segura de excepciones ---
 
-        public delegate ErrOr<T1> MapDelegate<T1>(T1 request);
-        public delegate Task<ErrOr<T1>> MapDelegateAsync<T1>(T1 request);
+    private static ErrOr<T> ExecuteSafe<T>(MapDelegate<T> step, T value)
+    {
+        try
+        {
+            return step(value);
+        }
+        catch (Exception ex)
+        {
+            return ex;
+        }
+    }
+
+    private static async Task<ErrOr<T>> ExecuteSafeAsync<T>(MapDelegateAsync<T> step, T value)
+    {
+        try
+        {
+            return await step(value);
+        }
+        catch (Exception ex)
+        {
+            return ex;
+        }
+    }
+
+    private static ErrOr<T2> ExecuteSafe<T1, T2>(BindDelegate<T1, T2> bind, T1 value)
+    {
+        try
+        {
+            return bind(value);
+        }
+        catch (Exception ex)
+        {
+            return ex;
+        }
+    }
+
+    private static async Task<ErrOr<T2>> ExecuteSafeAsync<T1, T2>(BindDelegateAsync<T1, T2> bind, T1 value)
+    {
+        try
+        {
+            return await bind(value);
+        }
+        catch (Exception ex)
+        {
+            return ex;
+        }
+    }
+
+    // --- Map / MapAsync (Individual) ---
 
     public static ErrOr<T> Map<T>(this ErrOr<T> errOr, MapDelegate<T> map) =>
-        errOr.Is(out T value) ? map(value) : errOr;
-        // --- Helpers internos con captura segura de excepciones ---
-
-        private static ErrOr<T> ExecuteSafe<T>(MapDelegate<T> step, T value)
-        {
-            try
-            {
-                return step(value);
-            }
-            catch (Exception ex)
-            {
-                return ex;
-            }
-        }
-
-        private static async Task<ErrOr<T>> ExecuteSafeAsync<T>(MapDelegateAsync<T> step, T value)
-        {
-            try
-            {
-                return await step(value);
-            }
-            catch (Exception ex)
-            {
-                return ex;
-            }
-        }
-
-        // --- Sobrecargas individuales ---
-
-        public static ErrOr<T> Map<T>(this ErrOr<T> errOr, MapDelegate<T> map) =>
-            errOr.Is(out T value) ? ExecuteSafe(map, value) : errOr;
+        errOr.Is(out T value) ? ExecuteSafe(map, value) : errOr;
 
     public static async Task<ErrOr<T>> MapAsync<T>(this Task<ErrOr<T>> errOr, MapDelegate<T> map) =>
         (await errOr).Map(map);
 
-    public delegate Task<ErrOr<T>> MapDelegateAsync<T>(T request);
     public static async Task<ErrOr<T>> MapAsync<T>(this ErrOr<T> errOr, MapDelegateAsync<T> map) =>
-        errOr.Is(out T value) ? await map(value) : errOr;
-        public static async Task<ErrOr<T>> MapAsync<T>(this ErrOr<T> errOr, MapDelegateAsync<T> map) =>
-            errOr.Is(out T value) ? await ExecuteSafeAsync(map, value) : errOr;
+        errOr.Is(out T value) ? await ExecuteSafeAsync(map, value) : errOr;
 
     public static async Task<ErrOr<T>> MapAsync<T>(this Task<ErrOr<T>> errOr, MapDelegateAsync<T> map) =>
         await (await errOr).MapAsync(map);
 
-    public delegate void TapDelegate<T>(T request);
-        // --- Sobrecargas agrupadas síncronas ---
+    // --- Map / MapAsync (Agrupado síncrono) ---
 
 #if NET9_0_OR_GREATER
     public static ErrOr<T> Map<T>(this ErrOr<T> errOr, params ReadOnlySpan<MapDelegate<T>> steps)
@@ -345,56 +381,55 @@ public static class ErrOr
         return current;
     }
 
-    public static async Task<ErrOr<T>> MapAsync<T>(this Task<ErrOr<T>> errOr, params ReadOnlySpan<MapDelegate<T>> steps) =>
-        (await errOr).Map(steps);
+    public static Task<ErrOr<T>> MapAsync<T>(this Task<ErrOr<T>> errOr, params ReadOnlySpan<MapDelegate<T>> steps)
+    {
+        if (errOr.IsCompletedSuccessfully)
+            return Task.FromResult(errOr.Result.Map(steps));
+
+        return AwaitAndMapAsync(errOr, steps.ToArray());
+
+        static async Task<ErrOr<T>> AwaitAndMapAsync(Task<ErrOr<T>> task, MapDelegate<T>[] arraySteps) =>
+            (await task).Map(arraySteps);
+    }
 #else
-        public static ErrOr<T> Map<T>(this ErrOr<T> errOr, params MapDelegate<T>[] steps)
+    public static ErrOr<T> Map<T>(this ErrOr<T> errOr, params MapDelegate<T>[] steps)
+    {
+        var current = errOr;
+        foreach (var step in steps)
         {
-            var current = errOr;
-            foreach (var step in steps)
-            {
-                if (current.IsFail())
-                    break;
+            if (current.IsFail())
+                break;
 
-                if (current.Is(out T value))
-                    current = ExecuteSafe(step, value);
-            }
-            return current;
+            if (current.Is(out T value))
+                current = ExecuteSafe(step, value);
         }
+        return current;
+    }
 
-        public static async Task<ErrOr<T>> MapAsync<T>(this Task<ErrOr<T>> errOr, params MapDelegate<T>[] steps) =>
-            (await errOr).Map(steps);
+    public static async Task<ErrOr<T>> MapAsync<T>(this Task<ErrOr<T>> errOr, params MapDelegate<T>[] steps) =>
+        (await errOr).Map(steps);
 #endif
 
-        // --- Sobrecargas agrupadas asíncronas ---
+    // --- MapAsync (Agrupado asíncrono) ---
 
-        public static async Task<ErrOr<T>> MapAsync<T>(this ErrOr<T> errOr, params MapDelegateAsync<T>[] steps)
+    public static async Task<ErrOr<T>> MapAsync<T>(this ErrOr<T> errOr, params MapDelegateAsync<T>[] steps)
+    {
+        var current = errOr;
+        foreach (var step in steps)
         {
-            var current = errOr;
-            foreach (var step in steps)
-            {
-                if (current.IsFail())
-                    break;
+            if (current.IsFail())
+                break;
 
-                if (current.Is(out T value))
-                    current = await ExecuteSafeAsync(step, value);
-            }
-            return current;
+            if (current.Is(out T value))
+                current = await ExecuteSafeAsync(step, value);
         }
+        return current;
+    }
 
-        public static async Task<ErrOr<T>> MapAsync<T>(this Task<ErrOr<T>> errOr, params MapDelegateAsync<T>[] steps) =>
-            await (await errOr).MapAsync(steps);
+    public static async Task<ErrOr<T>> MapAsync<T>(this Task<ErrOr<T>> errOr, params MapDelegateAsync<T>[] steps) =>
+        await (await errOr).MapAsync(steps);
 
-
-
-
-        public static MapDelegateAsync<T> ToAsync<T>(MapDelegate<T> syncStep) =>
-    request => Task.FromResult(syncStep(request));
-
-
-
-
-        public delegate void TapDelegate<T>(T request);
+    // --- Tap / TapAsync ---
 
     public static ErrOr<T> Tap<T>(this ErrOr<T> errOr, TapDelegate<T> tap)
     {
@@ -405,7 +440,6 @@ public static class ErrOr
     public static async Task<ErrOr<T>> TapAsync<T>(this Task<ErrOr<T>> errOr, TapDelegate<T> tap) =>
         (await errOr).Tap(tap);
 
-    public delegate Task TapDelegateAsync<T>(T request);
     public static async Task<ErrOr<T>> TapAsync<T>(this ErrOr<T> errOr, TapDelegateAsync<T> tap)
     {
         if (errOr.Is(out T value)) await tap(value);
@@ -415,255 +449,149 @@ public static class ErrOr
     public static async Task<ErrOr<T>> TapAsync<T>(this Task<ErrOr<T>> errOr, TapDelegateAsync<T> tap) =>
         await (await errOr).TapAsync(tap);
 
-    public delegate ErrOr<TResponse> BindDelegate<TRequest, TResponse>(TRequest request);
+    // --- Bind / BindAsync (1 paso) ---
+
     public static ErrOr<T2> Bind<T1, T2>(this ErrOr<T1> errOr, BindDelegate<T1, T2> bind) =>
-        errOr.Is(out T1 value) ? bind(value) : errOr.ValueException;
-
-
-
-
-        public delegate ErrOr<TResponse> BindDelegate<TRequest, TResponse>(TRequest request);
-        public delegate Task<ErrOr<TResponse>> BindDelegateAsync<TRequest, TResponse>(TRequest request);
-
-        // --- Helpers internos con captura segura de excepciones ---
-
-        private static ErrOr<T2> ExecuteSafe<T1, T2>(BindDelegate<T1, T2> bind, T1 value)
-        {
-            try
-            {
-                return bind(value);
-            }
-            catch (Exception ex)
-            {
-                return ex;
-            }
-        }
-
-        private static async Task<ErrOr<T2>> ExecuteSafeAsync<T1, T2>(BindDelegateAsync<T1, T2> bind, T1 value)
-        {
-            try
-            {
-                return await bind(value);
-            }
-            catch (Exception ex)
-            {
-                return ex;
-            }
-        }
-
-        // --- Sobrecargas individuales (1 paso) ---
-
-        public static ErrOr<T2> Bind<T1, T2>(this ErrOr<T1> errOr, BindDelegate<T1, T2> bind) =>
-            errOr.Is(out T1 value) ? ExecuteSafe(bind, value) : errOr.ValueException;
+        errOr.Is(out T1 value) ? ExecuteSafe(bind, value) : errOr.ValueException;
 
     public static async Task<ErrOr<T2>> BindAsync<T1, T2>(this Task<ErrOr<T1>> errOr, BindDelegate<T1, T2> bind) =>
         (await errOr).Bind(bind);
 
-    public delegate Task<ErrOr<TResponse>> BindDelegateAsync<TRequest, TResponse>(TRequest request);
     public static async Task<ErrOr<T2>> BindAsync<T1, T2>(this ErrOr<T1> errOr, BindDelegateAsync<T1, T2> bind) =>
-        errOr.Is(out T1 value) ? await bind(value) : errOr.ValueException;
-        public static async Task<ErrOr<T2>> BindAsync<T1, T2>(this ErrOr<T1> errOr, BindDelegateAsync<T1, T2> bind) =>
-            errOr.Is(out T1 value) ? await ExecuteSafeAsync(bind, value) : errOr.ValueException;
+        errOr.Is(out T1 value) ? await ExecuteSafeAsync(bind, value) : errOr.ValueException;
 
     public static async Task<ErrOr<T2>> BindAsync<T1, T2>(this Task<ErrOr<T1>> errOr, BindDelegateAsync<T1, T2> bind) =>
         await (await errOr).BindAsync(bind);
 
-    public delegate ErrOr<TResponse> TryBindDelegate<TResponse>();
+    // --- Bind / BindAsync (2 pasos: T1 -> T2 -> T3) ---
+
+    public static ErrOr<T3> Bind<T1, T2, T3>(
+        this ErrOr<T1> errOr,
+        BindDelegate<T1, T2> bind1,
+        BindDelegate<T2, T3> bind2)
+    {
+        if (!errOr.Is(out T1 v1)) return errOr.ValueException;
+
+        var r2 = ExecuteSafe(bind1, v1);
+        if (!r2.Is(out T2 v2)) return r2.ValueException;
+
+        return ExecuteSafe(bind2, v2);
+    }
+
+    public static async Task<ErrOr<T3>> BindAsync<T1, T2, T3>(
+        this Task<ErrOr<T1>> errOr,
+        BindDelegate<T1, T2> bind1,
+        BindDelegate<T2, T3> bind2) =>
+        (await errOr).Bind(bind1, bind2);
+
+    public static async Task<ErrOr<T3>> BindAsync<T1, T2, T3>(
+        this ErrOr<T1> errOr,
+        BindDelegateAsync<T1, T2> bind1,
+        BindDelegateAsync<T2, T3> bind2)
+    {
+        if (!errOr.Is(out T1 v1)) return errOr.ValueException;
+
+        var r2 = await ExecuteSafeAsync(bind1, v1);
+        if (!r2.Is(out T2 v2)) return r2.ValueException;
+
+        return await ExecuteSafeAsync(bind2, v2);
+    }
+
+    public static async Task<ErrOr<T3>> BindAsync<T1, T2, T3>(
+        this Task<ErrOr<T1>> errOr,
+        BindDelegateAsync<T1, T2> bind1,
+        BindDelegateAsync<T2, T3> bind2) =>
+        await (await errOr).BindAsync(bind1, bind2);
+
+    // --- Bind / BindAsync (3 pasos: T1 -> T2 -> T3 -> T4) ---
+
+    public static ErrOr<T4> Bind<T1, T2, T3, T4>(
+        this ErrOr<T1> errOr,
+        BindDelegate<T1, T2> bind1,
+        BindDelegate<T2, T3> bind2,
+        BindDelegate<T3, T4> bind3)
+    {
+        if (!errOr.Is(out T1 v1)) return errOr.ValueException;
+
+        var r2 = ExecuteSafe(bind1, v1);
+        if (!r2.Is(out T2 v2)) return r2.ValueException;
+
+        var r3 = ExecuteSafe(bind2, v2);
+        if (!r3.Is(out T3 v3)) return r3.ValueException;
+
+        return ExecuteSafe(bind3, v3);
+    }
+
+    public static async Task<ErrOr<T4>> BindAsync<T1, T2, T3, T4>(
+        this Task<ErrOr<T1>> errOr,
+        BindDelegate<T1, T2> bind1,
+        BindDelegate<T2, T3> bind2,
+        BindDelegate<T3, T4> bind3) =>
+        (await errOr).Bind(bind1, bind2, bind3);
+
+    public static async Task<ErrOr<T4>> BindAsync<T1, T2, T3, T4>(
+        this ErrOr<T1> errOr,
+        BindDelegateAsync<T1, T2> bind1,
+        BindDelegateAsync<T2, T3> bind2,
+        BindDelegateAsync<T3, T4> bind3)
+    {
+        if (!errOr.Is(out T1 v1)) return errOr.ValueException;
+
+        var r2 = await ExecuteSafeAsync(bind1, v1);
+        if (!r2.Is(out T2 v2)) return r2.ValueException;
+
+        var r3 = await ExecuteSafeAsync(bind2, v2);
+        if (!r3.Is(out T3 v3)) return r3.ValueException;
+
+        return await ExecuteSafeAsync(bind3, v3);
+    }
+
+    public static async Task<ErrOr<T4>> BindAsync<T1, T2, T3, T4>(
+        this Task<ErrOr<T1>> errOr,
+        BindDelegateAsync<T1, T2> bind1,
+        BindDelegateAsync<T2, T3> bind2,
+        BindDelegateAsync<T3, T4> bind3) =>
+        await (await errOr).BindAsync(bind1, bind2, bind3);
+
+    // --- TryBind / TryBindAsync ---
+
     public static ErrOr<T2> TryBind<T1, T2>(this ErrOr<T1> errOr, BindDelegate<T1, T2> bind, TryBindDelegate<T2> @default = null)
     {
-        try
-        {
-            return errOr.Bind(bind);
-        }
-        catch (Exception ex)
-        {
-            if (@default == null) return ex;
-            return @default();
-        }
-    }
-        // --- Sobrecargas agrupadas de 2 pasos (T1 -> T2 -> T3) ---
-
-        public static ErrOr<T3> Bind<T1, T2, T3>(
-            this ErrOr<T1> errOr,
-            BindDelegate<T1, T2> bind1,
-            BindDelegate<T2, T3> bind2)
-        {
-            if (!errOr.Is(out T1 v1)) return errOr.ValueException;
-
-            var r2 = ExecuteSafe(bind1, v1);
-            if (!r2.Is(out T2 v2)) return r2.ValueException;
-
-            return ExecuteSafe(bind2, v2);
-        }
-
-        public static async Task<ErrOr<T3>> BindAsync<T1, T2, T3>(
-            this Task<ErrOr<T1>> errOr,
-            BindDelegate<T1, T2> bind1,
-            BindDelegate<T2, T3> bind2) =>
-            (await errOr).Bind(bind1, bind2);
-
-        public static async Task<ErrOr<T3>> BindAsync<T1, T2, T3>(
-            this ErrOr<T1> errOr,
-            BindDelegateAsync<T1, T2> bind1,
-            BindDelegateAsync<T2, T3> bind2)
-        {
-            if (!errOr.Is(out T1 v1)) return errOr.ValueException;
-
-            var r2 = await ExecuteSafeAsync(bind1, v1);
-            if (!r2.Is(out T2 v2)) return r2.ValueException;
-
-            return await ExecuteSafeAsync(bind2, v2);
-        }
-
-        public static async Task<ErrOr<T3>> BindAsync<T1, T2, T3>(
-            this Task<ErrOr<T1>> errOr,
-            BindDelegateAsync<T1, T2> bind1,
-            BindDelegateAsync<T2, T3> bind2) =>
-            await (await errOr).BindAsync(bind1, bind2);
-
-        // --- Sobrecargas agrupadas de 3 pasos (T1 -> T2 -> T3 -> T4) ---
-
-        public static ErrOr<T4> Bind<T1, T2, T3, T4>(
-            this ErrOr<T1> errOr,
-            BindDelegate<T1, T2> bind1,
-            BindDelegate<T2, T3> bind2,
-            BindDelegate<T3, T4> bind3)
-        {
-            if (!errOr.Is(out T1 v1)) return errOr.ValueException;
-
-            var r2 = ExecuteSafe(bind1, v1);
-            if (!r2.Is(out T2 v2)) return r2.ValueException;
-
-            var r3 = ExecuteSafe(bind2, v2);
-            if (!r3.Is(out T3 v3)) return r3.ValueException;
-
-            return ExecuteSafe(bind3, v3);
-        }
-
-        public static async Task<ErrOr<T4>> BindAsync<T1, T2, T3, T4>(
-            this Task<ErrOr<T1>> errOr,
-            BindDelegate<T1, T2> bind1,
-            BindDelegate<T2, T3> bind2,
-            BindDelegate<T3, T4> bind3) =>
-            (await errOr).Bind(bind1, bind2, bind3);
-
-        public static async Task<ErrOr<T4>> BindAsync<T1, T2, T3, T4>(
-            this ErrOr<T1> errOr,
-            BindDelegateAsync<T1, T2> bind1,
-            BindDelegateAsync<T2, T3> bind2,
-            BindDelegateAsync<T3, T4> bind3)
-        {
-            if (!errOr.Is(out T1 v1)) return errOr.ValueException;
-
-            var r2 = await ExecuteSafeAsync(bind1, v1);
-            if (!r2.Is(out T2 v2)) return r2.ValueException;
-
-            var r3 = await ExecuteSafeAsync(bind2, v2);
-            if (!r3.Is(out T3 v3)) return r3.ValueException;
-
-            return await ExecuteSafeAsync(bind3, v3);
-        }
-
-        public static async Task<ErrOr<T4>> BindAsync<T1, T2, T3, T4>(
-            this Task<ErrOr<T1>> errOr,
-            BindDelegateAsync<T1, T2> bind1,
-            BindDelegateAsync<T2, T3> bind2,
-            BindDelegateAsync<T3, T4> bind3) =>
-            await (await errOr).BindAsync(bind1, bind2, bind3);
-
-
-
-
-
-        public delegate ErrOr<TResponse> TryBindDelegate<TResponse>();
-        public static ErrOr<T2> TryBind<T1, T2>(this ErrOr<T1> errOr, BindDelegate<T1, T2> bind, TryBindDelegate<T2> @default = null)
-        {
-            try
-            {
-                return errOr.Bind(bind);
-            }
-            catch (Exception ex)
-            {
-                if (@default == null) return ex;
-                return @default();
-            }
-        }
+        var result = errOr.Bind(bind);
+        return result.IsFail() && @default is not null ? @default() : result;
     }
 
     public static async Task<ErrOr<T2>> TryBindAsync<T1, T2>(this Task<ErrOr<T1>> errOr, BindDelegate<T1, T2> bind, TryBindDelegate<T2> @default = null) =>
         (await errOr).TryBind(bind, @default);
 
-    public static async Task<ErrOr<T2>> TryBindAsync<T1, T2>(this Task<ErrOr<T1>> errOr, BindDelegateAsync<T1, T2> bind, TryBindDelegate<T2> @default = null)
-    {
-        try
-        {
-            return await (await errOr).BindAsync(bind);
-        }
-        catch (Exception ex)
-        {
-            if (@default == null) return ex;
-            return @default();
-        }
-    }
-
-    public delegate Task<ErrOr<TResponse>> TryBindDelegateAsync<TResponse>();
     public static async Task<ErrOr<T2>> TryBindAsync<T1, T2>(this ErrOr<T1> errOr, BindDelegateAsync<T1, T2> bind, TryBindDelegate<T2> @default = null)
     {
-        try
-        {
-            return await errOr.BindAsync(bind);
-        }
-        catch (Exception ex)
-        {
-            if (@default == null) return ex;
-            return @default();
-        }
+        var result = await errOr.BindAsync(bind);
+        return result.IsFail() && @default is not null ? @default() : result;
     }
+
+    public static async Task<ErrOr<T2>> TryBindAsync<T1, T2>(this Task<ErrOr<T1>> errOr, BindDelegateAsync<T1, T2> bind, TryBindDelegate<T2> @default = null) =>
+        await (await errOr).TryBindAsync(bind, @default);
 
     public static async Task<ErrOr<T2>> TryBindDefaultAsync<T1, T2>(this ErrOr<T1> errOr, BindDelegate<T1, T2> bind, TryBindDelegateAsync<T2> @default = null)
     {
-        try
-        {
-            return errOr.Bind(bind);
-        }
-        catch (Exception ex)
-        {
-            if (@default == null) return ex;
-            return await @default();
-        }
+        var result = errOr.Bind(bind);
+        return result.IsFail() && @default is not null ? await @default() : result;
     }
+
+    public static async Task<ErrOr<T2>> TryBindDefaultAsync<T1, T2>(this Task<ErrOr<T1>> errOr, BindDelegate<T1, T2> bind, TryBindDelegateAsync<T2> @default = null) =>
+        await (await errOr).TryBindDefaultAsync(bind, @default);
 
     public static async Task<ErrOr<T2>> TryBindAllAsync<T1, T2>(this ErrOr<T1> errOr, BindDelegateAsync<T1, T2> bind, TryBindDelegateAsync<T2> @default = null)
     {
-        try
-        {
-            return await errOr.BindAsync(bind);
-        }
-        catch (Exception ex)
-        {
-            if (@default == null) return ex;
-            return await @default();
-        }
+        var result = await errOr.BindAsync(bind);
+        return result.IsFail() && @default is not null ? await @default() : result;
     }
 
     public static async Task<ErrOr<T2>> TryBindAllAsync<T1, T2>(this Task<ErrOr<T1>> errOr, BindDelegateAsync<T1, T2> bind, TryBindDelegateAsync<T2> @default = null) =>
         await (await errOr).TryBindAllAsync(bind, @default);
 
-    public static async Task<ErrOr<T2>> TryBindDefaultAsync<T1, T2>(this Task<ErrOr<T1>> errOr, BindDelegate<T1, T2> bind, TryBindDelegateAsync<T2> @default = null)
-    {
-        try
-        {
-            return (await errOr).Bind(bind);
-        }
-        catch (Exception ex)
-        {
-            if (@default == null) return ex;
-            return await @default();
-        }
-    }
-
-    public delegate TResult MatchValid<T0, TResult>(T0 value);
-    public delegate TResult MatchInvalid<TResult>(Exception value);
+    // --- Match / MatchAsync / MatchAllAsync ---
 
     public static TResult Match<T0, TResult>(this ErrOr<T0> errOr,
         MatchValid<T0, TResult> mapT0, MatchInvalid<TResult> mapError) =>
@@ -677,9 +605,6 @@ public static class ErrOr
     public static async Task<TResult> MatchAsync<T0, TResult>(this Task<ErrOr<T0>> errOr,
         MatchValid<T0, TResult> mapT0, MatchInvalid<TResult> mapError) =>
         (await errOr).Match(mapT0, mapError);
-
-    public delegate Task<TResult> MatchValidTask<T0, TResult>(T0 value);
-    public delegate Task<TResult> MatchInvalidTask<TResult>(Exception value);
 
     public static async Task<TResult> MatchAllAsync<T0, TResult>(this ErrOr<T0> errOr,
         MatchValidTask<T0, TResult> mapT0, MatchInvalidTask<TResult> mapError) =>
@@ -720,6 +645,32 @@ public static class ErrOr
         MatchValid<T0, TResult> mapT0, MatchInvalidTask<TResult> mapError) =>
         await (await errOr).MatchAsync(mapT0, mapError);
 
-    public static Task<ErrOr<T0>> TaskFromResult<T0>(this ErrOr<T0> errOr) => Task.FromResult(errOr);
-    public static ValueTask<ErrOr<T0>> ValueTaskFromResult<T0>(this ErrOr<T0> errOr) => ValueTask.FromResult(errOr);
+
+    /// <summary>
+    /// Intenta obtener el valor válido. Devuelve true si es válido; false si contiene una excepción.
+    /// </summary>
+    public static bool Try<T>(this ErrOr<T> errOr, out T value)
+    {
+        if (errOr.Is(out value))
+            return true;
+
+        value = default;
+        return false;
+    }
+
+    /// <summary>
+    /// Sobrecarga que además expone la excepción en caso de fallo.
+    /// </summary>
+    public static bool Try<T>(this ErrOr<T> errOr, out T value, out Exception exception)
+    {
+        if (errOr.Is(out value))
+        {
+            exception = null;
+            return true;
+        }
+
+        value = default;
+        exception = errOr.ValueException;
+        return false;
+    }
 }

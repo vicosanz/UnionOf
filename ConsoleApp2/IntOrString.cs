@@ -17,5 +17,4 @@ namespace ConsoleApp2
 
         public object ParseNull() => "no number";
     }
-
 }

@@ -37,6 +37,7 @@
 
         private void WriteUnionOf()
         {
+            WriteLine($"[System.Text.Json.Serialization.JsonConverter(typeof(CleanUnionJsonConverterFactory))]");
             WriteLine($"{union.Modifiers} struct {union.NameTyped} : IEquatable<{union.NameTyped}>");
             WriteBrace(() =>
             {
